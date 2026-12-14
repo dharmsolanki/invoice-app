@@ -41,19 +41,29 @@ class StoreCustomerRequest extends FormRequest
     public function rules(): array
     {
         $userId = $this->user()->id;
+        // Edit ke time customer ka apna id (naya banate waqt null). Apna phone/GSTIN duplicate na maane.
+        $customerId = $this->route('customer');
 
         return [
             'name'    => ['required', 'string', 'min:2', 'max:255'],
             'phone'   => [
                 'nullable',
                 'regex:/^[6-9][0-9]{9}$/',
-                Rule::unique('customers', 'phone')->where('user_id', $userId),
+                Rule::unique('customers', 'phone')->where('user_id', $userId)->ignore($customerId),
             ],
             'email'   => ['nullable', 'email', 'max:255'],
             'gstin'   => [
                 'nullable',
                 new ValidGstin,
-                Rule::unique('customers', 'gstin')->where('user_id', $userId),
+                // Supplier ka apna GSTIN customer me nahi chalega.
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $own = $this->user()->businessProfile?->gstin;
+
+                    if ($own && strtoupper((string) $value) === strtoupper($own)) {
+                        $fail('This is your own business GSTIN. You cannot add it as a customer.');
+                    }
+                },
+                Rule::unique('customers', 'gstin')->where('user_id', $userId)->ignore($customerId),
             ],
             'address' => ['nullable', 'string', 'max:1000'],
         ];

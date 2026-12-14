@@ -6,6 +6,10 @@
             </h1>
             <div class="flex items-center gap-3">
                 <x-button-link :href="route('invoices.index')" variant="secondary">Back</x-button-link>
+                @unless ($invoice->isCancelled())
+                    <x-button-link :href="route('invoices.edit', $invoice->id)" variant="secondary"
+                        class="print:hidden">Edit</x-button-link>
+                @endunless
                 <x-primary-button type="button" onclick="window.print()">Print</x-primary-button>
             </div>
         </div>
@@ -25,6 +29,32 @@
             </x-secondary-button>
         </div>
     </div>
+
+        @if ($invoice->isCancelled())
+        <div class="mb-6 max-w-4xl rounded-lg border border-rule bg-paper p-4 text-sm">
+            <p class="font-semibold">
+                This invoice was cancelled on {{ $invoice->cancelled_at?->format('d M Y') }}.
+            </p>
+            <p class="mt-1 text-ink/70">Reason: {{ $invoice->cancel_reason }}</p>
+        </div>
+    @elseif ($payments->whereNull('voided_at')->isEmpty())
+        <details class="mb-6 max-w-4xl print:hidden" @if ($errors->cancel->any()) open @endif>
+            <summary class="cursor-pointer text-sm font-semibold text-overdue">Cancel invoice</summary>
+            <form method="POST" action="{{ route('invoices.cancel', $invoice->id) }}"
+                x-data="{ submitting: false }"
+                @submit="if (! confirm('Cancel this invoice? This cannot be undone.')) { $event.preventDefault(); return; } submitting = true"
+                class="mt-3 max-w-md space-y-2 rounded border border-rule bg-white p-4">
+                @csrf
+                <label for="cancel_reason" class="block text-xs font-medium">Reason for cancelling *</label>
+                <x-text-input id="cancel_reason" name="cancel_reason" maxlength="200" required
+                    :value="old('cancel_reason')" />
+                <x-input-error :messages="$errors->cancel->get('cancel_reason')" />
+                <x-danger-button x-bind:disabled="submitting">
+                    <span x-text="submitting ? 'Cancelling…' : 'Cancel invoice'">Cancel invoice</span>
+                </x-danger-button>
+            </form>
+        </details>
+    @endif
 
     <div
         class="max-w-4xl space-y-8 rounded-lg border border-rule bg-white p-6 sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0">
@@ -65,19 +95,22 @@
                 @endif
             </div>
 
+            @php
+                $billTo = $invoice->customerDetails();
+            @endphp
             <div>
                 <p class="text-xs font-semibold uppercase tracking-wide text-ink/60">Bill to</p>
-                <p class="mt-1 font-medium">{{ $invoice->customer->name }}</p>
-                @if ($invoice->customer->address)
-                    <p class="mt-1 whitespace-pre-line text-sm text-ink/70">{{ $invoice->customer->address }}</p>
+                <p class="mt-1 font-medium">{{ $billTo['name'] }}</p>
+                @if (!empty($billTo['address']))
+                    <p class="mt-1 whitespace-pre-line text-sm text-ink/70">{{ $billTo['address'] }}</p>
                 @endif
-                @if ($invoice->customer->phone)
-                    <p class="mt-1 text-sm text-ink/70">Phone: <span
-                            class="font-mono">{{ $invoice->customer->phone }}</span></p>
+                @if (!empty($billTo['phone']))
+                    <p class="mt-1 text-sm text-ink/70">Phone: <span class="font-mono">{{ $billTo['phone'] }}</span>
+                    </p>
                 @endif
-                @if ($invoice->customer->gstin)
-                    <p class="mt-1 text-sm text-ink/70">GSTIN: <span
-                            class="font-mono">{{ $invoice->customer->gstin }}</span></p>
+                @if (!empty($billTo['gstin']))
+                    <p class="mt-1 text-sm text-ink/70">GSTIN: <span class="font-mono">{{ $billTo['gstin'] }}</span>
+                    </p>
                 @endif
             </div>
         </div>
@@ -130,6 +163,64 @@
                     <p class="text-xs font-semibold uppercase tracking-wide text-ink/60">Notes</p>
                     <p class="mt-1 whitespace-pre-line text-sm text-ink/70">{{ $invoice->notes }}</p>
                 @endif
+
+                                {{-- Bank details: paisa baaki ho aur invoice cancelled na ho tab. --}}
+                @php
+                    $bankProfile = auth()->user()->businessProfile;
+                @endphp
+                @if (! $invoice->isCancelled() && (float) $balance > 0 && $bankProfile?->hasBankDetails())
+                    <div class="mt-6 text-sm">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-ink/60">Bank details</p>
+                        <dl class="mt-1 space-y-0.5 text-ink/80">
+                            <div class="flex gap-2">
+                                <dt class="text-ink/60">Name:</dt>
+                                <dd>{{ $bankProfile->account_holder ?: $bankProfile->business_name }}</dd>
+                            </div>
+                            <div class="flex gap-2">
+                                <dt class="text-ink/60">Bank:</dt>
+                                <dd>{{ $bankProfile->bank_name }}</dd>
+                            </div>
+                            <div class="flex gap-2">
+                                <dt class="text-ink/60">A/C no:</dt>
+                                <dd class="font-mono">{{ $bankProfile->account_number }}</dd>
+                            </div>
+                            <div class="flex gap-2">
+                                <dt class="text-ink/60">IFSC:</dt>
+                                <dd class="font-mono">{{ $bankProfile->ifsc }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                @endif
+                {{-- QR: UPI ID ho to seedha UPI QR (amount bhara), warna customer pay link. --}}
+                @if (! $invoice->isCancelled() && (float) $balance > 0)
+                    @if (\App\Support\Upi::exceedsLimit($balance))
+                        <p class="mt-6 max-w-xs text-xs text-ink/60">
+                            Balance is above the UPI limit of {{ \App\Support\Money::inr(\App\Support\Upi::LIMIT) }}.
+                            Please pay by bank transfer (NEFT / RTGS / IMPS).
+                        </p>
+                    @else
+                        @php
+                            $upiLink = \App\Support\Upi::link(
+                                auth()->user()->businessProfile?->upi_id,
+                                $invoice->seller_snapshot['business_name'] ?? '',
+                                $balance,
+                                'Invoice ' . $invoice->invoice_number,
+                            );
+                        @endphp
+                        <div class="mt-6 inline-block text-center">
+                            <div class="rounded border border-rule bg-white p-2">
+                                {!! \App\Support\Qr::svg($upiLink ?? route('pay.show', $invoice->public_token), 140) !!}
+                            </div>
+                            <p class="mt-1 text-xs text-ink/60">
+                                @if ($upiLink)
+                                    Scan to pay {{ \App\Support\Money::inr($balance) }}
+                                @else
+                                    Scan to pay online
+                                @endif
+                            </p>
+                        </div>
+                    @endif
+                @endif
             </div>
 
             <div class="space-y-2 text-sm">
@@ -149,10 +240,12 @@
                     <span class="text-ink/60">Paid</span>
                     <span class="font-mono">{{ \App\Support\Money::inr($paid) }}</span>
                 </div>
-                <div class="flex justify-between font-semibold">
-                    <span>Balance due</span>
-                    <span class="font-mono">{{ \App\Support\Money::inr($balance) }}</span>
-                </div>
+                @unless ($invoice->isCancelled())
+                    <div class="flex justify-between font-semibold">
+                        <span>Balance due</span>
+                        <span class="font-mono">{{ \App\Support\Money::inr($balance) }}</span>
+                    </div>
+                @endunless
             </div>
         </div>
     </div>
@@ -234,7 +327,7 @@
                 @endforelse
             </x-data-table>
 
-            @if ($balancePaise > 0)
+            @if ($balancePaise > 0 && ! $invoice->isCancelled())
                 <form method="POST" action="{{ route('invoices.payments.store', $invoice->id) }}" autocomplete="off"
                     x-data="{ method: @js(old('method', 'upi')), submitting: false }" @submit="submitting = true"
                     @pageshow.window="if ($event.persisted) window.location.reload()"
@@ -279,7 +372,7 @@
                             <x-input-label for="paid_on" value="Payment date *" />
                             <x-text-input id="paid_on" name="paid_on" type="date" class="mt-1"
                                 min="{{ $invoice->invoice_date->toDateString() }}" max="{{ today()->toDateString() }}"
-                                :value="old('paid_on', today()->toDateString())" required />
+                                :value="old('paid_on', today()->toDateString())" data-datepicker required />
                             <x-input-error :messages="$errors->get('paid_on')" class="mt-1" />
                         </div>
 
@@ -327,6 +420,8 @@
                         <span x-text="submitting ? 'Saving…' : 'Record payment'">Record payment</span>
                     </x-primary-button>
                 </form>
+            @elseif ($invoice->isCancelled())
+                <p class="text-sm text-ink/60">This invoice is cancelled. Payments cannot be added.</p>
             @else
                 <p class="flex items-center gap-2 text-sm font-medium text-paid">
                     <x-icon name="check" class="h-4 w-4" /> This invoice is fully paid.

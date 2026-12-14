@@ -82,7 +82,17 @@ class InvoiceCreator
         }
 
         return DB::transaction(function () use ($user, $customer, $data, $invoiceDate, $dueDate, $calc, $profile) {
-            $number = $this->numbers->next($user->id, $invoiceDate);
+            if (($data['number_mode'] ?? 'auto') === 'manual') {
+                $manualNumber = trim((string) ($data['invoice_number'] ?? ''));
+
+                if ($manualNumber === '') {
+                    throw new InvalidArgumentException('Enter an invoice number, or choose Auto.');
+                }
+
+                $number = $this->numbers->manual($user->id, $invoiceDate, $manualNumber);
+            } else {
+                $number = $this->numbers->next($user->id, $invoiceDate);
+            }
 
             $invoice = new Invoice([
                 'customer_id'  => $customer->id,
@@ -102,6 +112,7 @@ class InvoiceCreator
             $invoice->public_token    = Str::random(40);
             $invoice->client_token    = $data['client_token'] ?? null;
             $invoice->seller_snapshot = $profile->only(['business_name', 'gstin', 'address', 'phone', 'email', 'upi_id']);
+            $invoice->customer_snapshot = $customer->only(['name', 'phone', 'email', 'gstin', 'address']);
             $invoice->save();
 
             foreach ($calc['items'] as $line) {

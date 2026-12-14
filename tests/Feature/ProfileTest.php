@@ -69,6 +69,7 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->delete('/profile', [
                 'password' => 'password',
+                'confirmation' => 'DELETE',
             ]);
 
         $response

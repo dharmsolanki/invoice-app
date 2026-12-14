@@ -33,6 +33,15 @@ class StoreInvoiceRequest extends FormRequest
 
             $this->merge(['items' => $items]);
         }
+
+        // Number mode: sirf 'manual' ya 'auto'. Manual me number uppercase + trim.
+        $mode   = $this->input('number_mode') === 'manual' ? 'manual' : 'auto';
+        $number = strtoupper(trim((string) $this->input('invoice_number')));
+
+        $this->merge([
+            'number_mode'    => $mode,
+            'invoice_number' => ($mode === 'manual' && $number !== '') ? $number : null,
+        ]);
     }
 
     public function rules(): array
@@ -50,6 +59,13 @@ class StoreInvoiceRequest extends FormRequest
             'invoice_date' => ['required', 'date', 'before_or_equal:today'],
             'due_date'     => ['nullable', 'date', 'after_or_equal:invoice_date'],
             'notes'        => ['nullable', 'string', 'max:1000'],
+            'number_mode'  => ['required', Rule::in(['auto', 'manual'])],
+            'invoice_number' => [
+                'nullable',
+                'required_if:number_mode,manual',
+                'regex:/^[A-Z0-9\-\/]{1,16}$/',
+                Rule::unique('invoices', 'invoice_number')->where('user_id', $userId),
+            ],
             'client_token' => ['required', 'string', 'max:40', 'alpha_dash'],
 
             'items'                => ['required', 'array', 'min:1', 'max:50'],
@@ -92,6 +108,9 @@ class StoreInvoiceRequest extends FormRequest
             'customer_id.required'   => 'Choose a customer.',
             'customer_id.exists'     => 'Choose a customer from your list.',
             'invoice_date.before_or_equal' => 'Invoice date cannot be in the future.',
+            'invoice_number.required_if'   => 'Enter an invoice number, or choose Auto.',
+            'invoice_number.regex'         => 'Use letters, numbers, - and / only, up to 16 characters.',
+            'invoice_number.unique'        => 'You already have an invoice with this number.',
             'due_date.after_or_equal'      => 'Due date cannot be before the invoice date.',
             'items.*.hsn_code.regex' => 'HSN code must be 4, 6 or 8 digits.',
             'items.*.gst_rate.in' => filled($this->user()->businessProfile?->gstin)

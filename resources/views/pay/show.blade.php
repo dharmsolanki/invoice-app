@@ -43,10 +43,19 @@
         </div>
 
         {{-- Payment --}}
-        @if ($balancePaise <= 0)
+        @if ($invoice->isCancelled())
+            <p class="text-sm font-medium text-ink/70">
+                This invoice has been cancelled. No payment is needed.
+            </p>
+        @elseif ($balancePaise <= 0)
             <p class="flex items-center gap-2 text-sm font-medium text-paid">
                 <x-icon name="check" class="h-4 w-4" /> Payment received. Thank you.
             </p>
+        @elseif ($overLimit)
+            <div class="rounded border border-rule bg-paper p-3 text-sm text-ink/70">
+                This amount is above the UPI limit of {{ \App\Support\Money::inr(\App\Support\Upi::LIMIT) }}.
+                Please pay by bank transfer (NEFT / RTGS / IMPS) as agreed with the seller.
+            </div>
         @elseif ($upiLink)
             <div class="space-y-4">
                 <x-button-link :href="$upiLink" class="w-full">
@@ -69,6 +78,31 @@
             </div>
         @else
             <p class="text-sm text-ink/70">Please pay as agreed with the seller.</p>
+        @endif
+
+        {{-- Bank details: jab UPI nahi chal sakta (limit se upar ya UPI ID nahi). --}}
+        @if ($bank && $balancePaise > 0 && ! $invoice->isCancelled() && ($overLimit || ! $upiLink))
+            <div class="rounded border border-rule bg-paper p-3 text-sm">
+                <p class="text-xs font-semibold uppercase tracking-wide text-ink/60">Bank transfer details</p>
+                <dl class="mt-2 space-y-1">
+                    <div class="flex gap-2">
+                        <dt class="text-ink/60">Name:</dt>
+                        <dd>{{ $bank['name'] }}</dd>
+                    </div>
+                    <div class="flex gap-2">
+                        <dt class="text-ink/60">Bank:</dt>
+                        <dd>{{ $bank['bank'] }}</dd>
+                    </div>
+                    <div class="flex gap-2">
+                        <dt class="text-ink/60">A/C no:</dt>
+                        <dd class="font-mono">{{ $bank['account'] }}</dd>
+                    </div>
+                    <div class="flex gap-2">
+                        <dt class="text-ink/60">IFSC:</dt>
+                        <dd class="font-mono">{{ $bank['ifsc'] }}</dd>
+                    </div>
+                </dl>
+            </div>
         @endif
     </div>
 </x-public-layout>

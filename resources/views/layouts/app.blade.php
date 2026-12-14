@@ -8,6 +8,11 @@
 
     <title>{{ config('app.name', 'Invoice App') }}</title>
 
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('favicon-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -84,6 +89,10 @@
                         @csrf
                         <button type="submit" class="text-white/70 hover:text-white">Log out</button>
                     </form>
+                </div>
+                <div class="mt-4 flex gap-3 text-xs text-white/50">
+                    <a href="{{ route('terms') }}" class="hover:text-white">Terms</a>
+                    <a href="{{ route('privacy') }}" class="hover:text-white">Privacy</a>
                 </div>
             </div>
         </aside>

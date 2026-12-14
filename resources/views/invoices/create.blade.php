@@ -83,14 +83,51 @@
                 <div>
                     <x-input-label for="invoice_date" value="Invoice date *" />
                     <x-text-input id="invoice_date" name="invoice_date" type="date" class="mt-1" :value="old('invoice_date', today()->toDateString())"
-                        max="{{ today()->toDateString() }}" required />
+                        max="{{ today()->toDateString() }}" data-datepicker required />
                     <x-input-error :messages="$errors->get('invoice_date')" class="mt-1" />
                 </div>
 
                 <div>
                     <x-input-label for="due_date" value="Due date" />
-                    <x-text-input id="due_date" name="due_date" type="date" class="mt-1" :value="old('due_date')" />
+                    <x-text-input id="due_date" name="due_date" type="date" class="mt-1" :value="old('due_date')" data-datepicker />
                     <x-input-error :messages="$errors->get('due_date')" class="mt-1" />
+                </div>
+
+
+                {{-- Invoice number: Auto ya Manual --}}
+                <div class="sm:col-span-3" x-data="{ mode: @js(old('number_mode', 'auto')) }">
+                    <span class="block text-sm font-medium text-ink">Invoice number</span>
+
+                    <div class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                        <label class="inline-flex items-center gap-2">
+                            <input type="radio" name="number_mode" value="auto" x-model="mode"
+                                class="border-rule text-primary focus:ring-primary">
+                            Auto
+                        </label>
+                        <label class="inline-flex items-center gap-2">
+                            <input type="radio" name="number_mode" value="manual" x-model="mode"
+                                class="border-rule text-primary focus:ring-primary">
+                            Manual
+                        </label>
+                    </div>
+
+                    <p class="mt-2 text-xs text-ink/60" x-show="mode === 'auto'">
+                        The next number in your series is added automatically.
+                    </p>
+
+                    <div x-show="mode === 'manual'" x-cloak class="mt-2 max-w-xs">
+                        <x-text-input id="invoice_number" name="invoice_number" maxlength="16"
+                            x-bind:disabled="mode !== 'manual'" placeholder="e.g. ABC/001" class="font-mono uppercase"
+                            :value="old('invoice_number')" />
+                        <p class="mt-1 text-xs text-ink/60">
+                            Up to 16 characters: letters, numbers, - and /. Must be unique.
+                            Manual numbers are not part of your automatic series, so keep your own numbering
+                            consecutive without gaps or repeats.
+                        </p>
+                    </div>
+
+                    <x-input-error :messages="$errors->get('invoice_number')" class="mt-1" />
+                    <x-input-error :messages="$errors->get('number_mode')" class="mt-1" />
                 </div>
             </div>
 
@@ -120,16 +157,17 @@
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-medium text-ink/60">Quantity *</label>
                             <x-text-input x-model="row.quantity" x-bind:name="'items[' + row.key + '][quantity]'"
-                                type="number" step="0.01" min="0.01" inputmode="decimal" class="mt-1 font-mono"
-                                required />
+                                type="number" step="0.01" min="0.01" inputmode="decimal"
+                                class="mt-1 font-mono" required />
                             <p class="mt-1 text-xs text-overdue" x-show="err(row.key, 'quantity')"
                                 x-text="err(row.key, 'quantity')"></p>
                         </div>
 
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-medium text-ink/60">Rate (₹) *</label>
-                            <x-text-input x-model="row.rate" x-bind:name="'items[' + row.key + '][rate]'" type="number"
-                                step="0.01" min="0" inputmode="decimal" class="mt-1 font-mono" required />
+                            <x-text-input x-model="row.rate" x-bind:name="'items[' + row.key + '][rate]'"
+                                type="number" step="0.01" min="0" inputmode="decimal"
+                                class="mt-1 font-mono" required />
                             <p class="mt-1 text-xs text-overdue" x-show="err(row.key, 'rate')"
                                 x-text="err(row.key, 'rate')"></p>
                         </div>

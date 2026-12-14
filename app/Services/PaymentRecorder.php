@@ -112,6 +112,10 @@ class PaymentRecorder
                 }
             }
 
+            if ($invoice->isCancelled()) {
+                throw new InvalidArgumentException('This invoice is cancelled. Payments cannot be added.');
+            }
+
             if ($paidOn->lt($invoice->invoice_date)) {
                 throw new InvalidArgumentException('Payment date cannot be before the invoice date.');
             }

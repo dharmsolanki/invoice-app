@@ -27,7 +27,7 @@
                 <td class="font-mono">
     <a href="{{ route('invoices.show', $invoice->id) }}" class="font-medium text-primary hover:underline">{{ $invoice->invoice_number }}</a>
 </td>
-                <td class="font-medium">{{ $invoice->customer->name }}</td>
+                <td class="font-medium">{{ $invoice->customerDetails()['name'] }}</td>
                 <td>{{ $invoice->invoice_date->format('d M Y') }}</td>
                 <td>{{ $invoice->due_date?->format('d M Y') ?? '—' }}</td>
                 <td class="text-right font-mono">{{ \App\Support\Money::inr($invoice->total) }}</td>

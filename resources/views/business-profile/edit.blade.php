@@ -61,6 +61,49 @@
             <x-input-error :messages="$errors->get('upi_id')" class="mt-1" />
         </div>
 
+        
+        {{-- Bank details: bade amount ke liye (UPI limit se upar) --}}
+        <div class="space-y-5 rounded border border-rule p-4">
+            <div>
+                <p class="text-sm font-semibold">Bank details</p>
+                <p class="mt-1 text-xs text-ink/60">
+                    Shown on your invoices so customers can pay by bank transfer, mainly for amounts above the UPI
+                    limit. Fill bank name, account number and IFSC together, or leave all empty.
+                </p>
+            </div>
+
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                    <x-input-label for="bank_name" value="Bank name" />
+                    <x-text-input id="bank_name" name="bank_name" maxlength="100" class="mt-1"
+                        :value="old('bank_name', $profile?->bank_name)" />
+                    <x-input-error :messages="$errors->get('bank_name')" class="mt-1" />
+                </div>
+
+                <div>
+                    <x-input-label for="account_holder" value="Account holder name" />
+                    <x-text-input id="account_holder" name="account_holder" maxlength="100" class="mt-1"
+                        :value="old('account_holder', $profile?->account_holder)" />
+                    <p class="mt-1 text-xs text-ink/60">Optional. Business name is used if empty.</p>
+                    <x-input-error :messages="$errors->get('account_holder')" class="mt-1" />
+                </div>
+
+                <div>
+                    <x-input-label for="account_number" value="Account number" />
+                    <x-text-input id="account_number" name="account_number" inputmode="numeric" maxlength="18"
+                        class="mt-1 font-mono" :value="old('account_number', $profile?->account_number)" />
+                    <x-input-error :messages="$errors->get('account_number')" class="mt-1" />
+                </div>
+
+                <div>
+                    <x-input-label for="ifsc" value="IFSC" />
+                    <x-text-input id="ifsc" name="ifsc" maxlength="11" placeholder="SBIN0001234"
+                        class="mt-1 font-mono uppercase" :value="old('ifsc', $profile?->ifsc)" />
+                    <x-input-error :messages="$errors->get('ifsc')" class="mt-1" />
+                </div>
+            </div>
+        </div>
+
         <div class="rounded border border-rule bg-paper p-4 text-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-ink/60">Declaration</p>
             <p class="mt-2 text-ink/80">{{ \App\Support\Declaration::text() }}</p>

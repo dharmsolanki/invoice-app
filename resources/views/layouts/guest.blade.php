@@ -6,6 +6,11 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{{ config('app.name', 'Invoice App') }}</title>
+    
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('favicon-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +47,11 @@
                 </a>
 
                 {{ $slot }}
+
+                <p class="mt-10 flex gap-4 text-xs text-ink/50">
+                    <a href="{{ route('terms') }}" class="hover:underline">Terms of Service</a>
+                    <a href="{{ route('privacy') }}" class="hover:underline">Privacy Policy</a>
+                </p>
             </div>
         </div>
     </div>
